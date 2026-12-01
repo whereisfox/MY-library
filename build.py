@@ -25,6 +25,15 @@ COVER_DIR = SITE_DIR / "covers"
 COVER_WIDTH = 400
 MIN_CATEGORY_SIZE = 5  # 少于这么多本书的标签不单独建页面
 EXCLUDE_TAGS = {"18+设定集"}  # 带这些分类的书完全不放到网站上
+SPONSOR_SRC = SITE_DIR / "赞助网页"  # 赞助档位图片原图（不上传）
+SPONSOR_DIR = SITE_DIR / "sponsor"
+SPONSOR_WIDTH = 1600
+
+# 页眉说明文字
+INTRO = (
+    "这里的设定集是博主数年来一本本收集的，部分还做了高清修复，乐意与同好分享，供大家查漏补缺、学习交流。"
+    "为防爬虫刷屏与倒卖，每个 QQ 号每天限向肥鱼发起 10 次借书请求——规矩立住了，做好事才不烧心。"
+)
 NAME_RE = re.compile(r"^\[([A-Za-z]{2}\d{3})\](.+)$")
 COVER_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".gif")
 
@@ -120,7 +129,11 @@ PAGE = """<!DOCTYPE html>
 <header>
   <div class="bar">
     <h1><a href="index.html">我的图书馆</a></h1>
-    <span id="count"></span>
+    <p class="intro">{intro}</p>
+    <div class="side">
+      <span id="count"></span>
+      <a class="sponsor-link" href="sponsor.html">赞助</a>
+    </div>
   </div>
   <div class="tools">
     <input id="search" type="search" placeholder="搜索书名或编号" autocomplete="off" aria-label="搜索书名或编号">
@@ -143,9 +156,110 @@ PAGE = """<!DOCTYPE html>
 """
 
 
+SPONSOR_PAGE = """<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>赞助 · 我的图书馆</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="sponsor-page">
+<header>
+  <div class="bar">
+    <h1><a href="index.html">我的图书馆</a></h1>
+    <p class="intro">{intro}</p>
+    <div class="side">
+      <a class="sponsor-link" href="index.html">← 返回图书馆</a>
+    </div>
+  </div>
+</header>
+<main class="sponsor">
+  <section class="sponsor-head">
+    <h2>投喂肥鱼</h2>
+    <p>如果这座图书馆帮到了你，欢迎请肥鱼吃顿饭。<br>每一份投喂都会变成新的设定集和更清晰的修复，谢谢你的支持！</p>
+  </section>
+  <div class="tiers">
+    <div class="tier-list" role="list">
+{buttons}
+    </div>
+    <div class="tier-stage">
+{panels}
+      <p class="tier-hint">← 选择一个档位，查看收款码</p>
+    </div>
+  </div>
+</main>
+<script>
+  const buttons = document.querySelectorAll(".tier-btn");
+  const stage = document.querySelector(".tier-stage");
+  buttons.forEach(btn => btn.addEventListener("click", () => {{
+    const open = btn.getAttribute("aria-expanded") === "true";
+    buttons.forEach(b => {{
+      b.setAttribute("aria-expanded", "false");
+      document.getElementById(b.getAttribute("aria-controls")).hidden = true;
+    }});
+    if (!open) {{
+      btn.setAttribute("aria-expanded", "true");
+      document.getElementById(btn.getAttribute("aria-controls")).hidden = false;
+      if (matchMedia("(max-width: 720px)").matches) stage.scrollIntoView({{ behavior: "smooth", block: "nearest" }});
+    }}
+    stage.classList.toggle("has-open", !open);
+  }}));
+</script>
+</body>
+</html>
+"""
+
+TIER_BUTTON = """      <button class="tier-btn" type="button" role="listitem" aria-expanded="false" aria-controls="tier-{i}">
+        <span class="tier-name">{name}</span><span class="amount">{amount}</span><span class="chev" aria-hidden="true">›</span>
+      </button>"""
+
+TIER_PANEL = """      <figure class="tier-panel" id="tier-{i}" hidden>
+        <img src="sponsor/{file}" alt="{name} {amount} 微信/支付宝收款码">
+      </figure>"""
+
+
 def write_page(filename: str, category: str, title: str) -> None:
-    html = PAGE.format(category=category, title=title)
+    html = PAGE.format(category=category, title=title, intro=INTRO)
     (SITE_DIR / filename).write_text(html, encoding="utf-8")
+
+
+def build_sponsor() -> int:
+    """把 赞助网页/ 下每个档位文件夹里的图片压缩到 sponsor/，生成 sponsor.html。
+    文件夹名格式: "1.一天大米 0.5元"（序号.档位名 金额，金额可省略）"""
+    if not SPONSOR_SRC.is_dir():
+        return 0
+    SPONSOR_DIR.mkdir(exist_ok=True)
+    for old in SPONSOR_DIR.glob("*.jpg"):
+        old.unlink()
+
+    tiers = []
+    folders = sorted(
+        (p for p in SPONSOR_SRC.iterdir() if p.is_dir()),
+        key=lambda p: int(m.group(1)) if (m := re.match(r"^(\d+)", p.name)) else 999,
+    )
+    for i, folder in enumerate(folders, 1):
+        img = next((p for p in sorted(folder.iterdir()) if p.suffix.lower() in COVER_EXTS), None)
+        if img is None:
+            continue
+        label = re.sub(r"^\d+\s*[.、．]\s*", "", folder.name).strip()
+        m = re.match(r"^(.*?)\s+([\d.]+\s*元)$", label)
+        name, amount = (m.group(1), m.group(2)) if m else (label, "金额随意")
+        out = f"tier{i}.jpg"
+        with Image.open(img) as im:
+            im = im.convert("RGB")
+            if im.width > SPONSOR_WIDTH:
+                im = im.resize((SPONSOR_WIDTH, round(im.height * SPONSOR_WIDTH / im.width)), Image.LANCZOS)
+            im.save(SPONSOR_DIR / out, "JPEG", quality=90, optimize=True)
+        tiers.append({"i": i, "name": name, "amount": amount, "file": out})
+
+    html = SPONSOR_PAGE.format(
+        intro=INTRO,
+        buttons="\n".join(TIER_BUTTON.format(**t) for t in tiers),
+        panels="\n".join(TIER_PANEL.format(**t) for t in tiers),
+    )
+    (SITE_DIR / "sponsor.html").write_text(html, encoding="utf-8")
+    return len(tiers)
 
 
 def main() -> int:
@@ -214,7 +328,9 @@ def main() -> int:
     write_page("index.html", "", "我的图书馆")
     for c in categories:
         write_page(c["page"], c["name"], f"{c['name']} · 我的图书馆")
+    n_tiers = build_sponsor()
 
+    print(f"赞助页: {n_tiers} 个档位 -> sponsor.html")
     print(f"已生成 {len(books)} 本书，{len(categories)} 个分类（已排除 {len(hidden)} 本 {'/'.join(EXCLUDE_TAGS)}）：")
     for c in categories:
         print(f"  {c['name']}: {c['count']} 本 -> {c['page']}")

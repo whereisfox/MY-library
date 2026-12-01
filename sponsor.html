@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>赞助 · 我的图书馆</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="sponsor-page">
+<header>
+  <div class="bar">
+    <h1><a href="index.html">我的图书馆</a></h1>
+    <p class="intro">这里的设定集是博主数年来一本本收集的，部分还做了高清修复，乐意与同好分享，供大家查漏补缺、学习交流。为防爬虫刷屏与倒卖，每个 QQ 号每天限向肥鱼发起 10 次借书请求——规矩立住了，做好事才不烧心。</p>
+    <div class="side">
+      <a class="sponsor-link" href="index.html">← 返回图书馆</a>
+    </div>
+  </div>
+</header>
+<main class="sponsor">
+  <section class="sponsor-head">
+    <h2>投喂肥鱼</h2>
+    <p>如果这座图书馆帮到了你，欢迎请肥鱼吃顿饭。<br>每一份投喂都会变成新的设定集和更清晰的修复，谢谢你的支持！</p>
+  </section>
+  <div class="tiers">
+    <div class="tier-list" role="list">
+      <button class="tier-btn" type="button" role="listitem" aria-expanded="false" aria-controls="tier-1">
+        <span class="tier-name">一天大米</span><span class="amount">0.5元</span><span class="chev" aria-hidden="true">›</span>
+      </button>
+      <button class="tier-btn" type="button" role="listitem" aria-expanded="false" aria-controls="tier-2">
+        <span class="tier-name">两天大米</span><span class="amount">1元</span><span class="chev" aria-hidden="true">›</span>
+      </button>
+      <button class="tier-btn" type="button" role="listitem" aria-expanded="false" aria-controls="tier-3">
+        <span class="tier-name">一周吃饱饱</span><span class="amount">3.5元</span><span class="chev" aria-hidden="true">›</span>
+      </button>
+      <button class="tier-btn" type="button" role="listitem" aria-expanded="false" aria-controls="tier-4">
+        <span class="tier-name">自定义投喂</span><span class="amount">金额随意</span><span class="chev" aria-hidden="true">›</span>
+      </button>
+    </div>
+    <div class="tier-stage">
+      <figure class="tier-panel" id="tier-1" hidden>
+        <img src="sponsor/tier1.jpg" alt="一天大米 0.5元 微信/支付宝收款码">
+      </figure>
+      <figure class="tier-panel" id="tier-2" hidden>
+        <img src="sponsor/tier2.jpg" alt="两天大米 1元 微信/支付宝收款码">
+      </figure>
+      <figure class="tier-panel" id="tier-3" hidden>
+        <img src="sponsor/tier3.jpg" alt="一周吃饱饱 3.5元 微信/支付宝收款码">
+      </figure>
+      <figure class="tier-panel" id="tier-4" hidden>
+        <img src="sponsor/tier4.jpg" alt="自定义投喂 金额随意 微信/支付宝收款码">
+      </figure>
+      <p class="tier-hint">← 选择一个档位，查看收款码</p>
+    </div>
+  </div>
+</main>
+<script>
+  const buttons = document.querySelectorAll(".tier-btn");
+  const stage = document.querySelector(".tier-stage");
+  buttons.forEach(btn => btn.addEventListener("click", () => {
+    const open = btn.getAttribute("aria-expanded") === "true";
+    buttons.forEach(b => {
+      b.setAttribute("aria-expanded", "false");
+      document.getElementById(b.getAttribute("aria-controls")).hidden = true;
+    });
+    if (!open) {
+      btn.setAttribute("aria-expanded", "true");
+      document.getElementById(btn.getAttribute("aria-controls")).hidden = false;
+      if (matchMedia("(max-width: 720px)").matches) stage.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    stage.classList.toggle("has-open", !open);
+  }));
+</script>
+</body>
+</html>
